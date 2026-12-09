@@ -1,0 +1,41 @@
+name: Apply update ZIP
+# Cara pakai: upload file ZIP apa pun ke folder updates/ (mis. updates/update.zip).
+# Isinya otomatis diekstrak menimpa repo, lalu ZIP dihapus dan build berjalan.
+on:
+  push:
+    branches: [main]
+    paths: ['updates/*.zip']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak ZIP ke root repo
+        run: |
+          shopt -s nullglob
+          for z in updates/*.zip; do
+            tmp=$(mktemp -d)
+            unzip -oq "$z" -d "$tmp"
+            # jika ZIP berisi satu folder pembungkus, masuk ke dalamnya
+            entries=("$tmp"/*)
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ] && [ ! -d "${entries[0]}/Assets" ] ; then src="${entries[0]}"; else src="$tmp"; fi
+            if [ -d "$src/KostSimulatorLife" ]; then src="$src/KostSimulatorLife"; fi
+            cp -a "$src"/. .
+            rm -f "$z"
+          done
+      - name: Commit hasil
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Apply update ZIP"
+          git push
+      - name: Jalankan build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner, repo: context.repo.repo,
+              workflow_id: 'build.yml', ref: 'main' })
