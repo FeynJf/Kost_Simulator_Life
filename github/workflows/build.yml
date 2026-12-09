@@ -1,0 +1,37 @@
+name: Build Kost Simulator Life
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['updates/**', '**.md']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        targetPlatform: [Android, StandaloneWindows64]
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-${{ matrix.targetPlatform }}-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ matrix.targetPlatform }}
+          buildMethod: BuildScript.Prepare
+          androidExportType: androidPackage        # APK
+          androidKeystoreName: ''                  # isi jika sudah punya keystore rilis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KostSimulatorLife-${{ matrix.targetPlatform }}
+          path: build/${{ matrix.targetPlatform }}
+          
