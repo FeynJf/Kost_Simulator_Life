@@ -1,6 +1,6 @@
 name: Apply update ZIP
-# Cara pakai: upload file ZIP apa pun ke folder updates/ (mis. updates/update.zip).
-# Isinya otomatis diekstrak menimpa repo, lalu ZIP dihapus dan build berjalan.
+# Upload ZIP apa saja ke folder updates/ (mis. updates/update.zip).
+# Isinya diekstrak menimpa repo, ZIP dihapus, lalu build APK dijalankan.
 on:
   push:
     branches: [main]
@@ -19,10 +19,10 @@ jobs:
           for z in updates/*.zip; do
             tmp=$(mktemp -d)
             unzip -oq "$z" -d "$tmp"
-            # jika ZIP berisi satu folder pembungkus, masuk ke dalamnya
+            src="$tmp"
             entries=("$tmp"/*)
-            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ] && [ ! -d "${entries[0]}/Assets" ] ; then src="${entries[0]}"; else src="$tmp"; fi
-            if [ -d "$src/KostSimulatorLife" ]; then src="$src/KostSimulatorLife"; fi
+            # jika ZIP dibungkus satu folder (bukan folder project), masuk ke dalamnya
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ] && [ ! -f "$tmp/project.godot" ]; then src="${entries[0]}"; fi
             cp -a "$src"/. .
             rm -f "$z"
           done
@@ -39,4 +39,4 @@ jobs:
           script: |
             await github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner, repo: context.repo.repo,
-              workflow_id: 'build.yml', ref: 'main' })
+              workflow_id: 'build-apk.yml', ref: 'main' })

@@ -1,0 +1,58 @@
+name: Build APK (Godot)
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['updates/**', '**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.3"
+  EXPORT_NAME: KostSimulatorLife
+
+jobs:
+  android:
+    name: Build APK
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek project
+        run: |
+          test -f project.godot || { echo "::error::project.godot tidak ada di root repo. Upload isi ZIP ke root repo."; exit 1; }
+          test -f export_presets.cfg || { echo "::error::export_presets.cfg tidak ada di root repo."; exit 1; }
+
+      - name: Setup Godot
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates/
+          mkdir -v -p ~/.config/
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Import aset
+        run: godot --headless --verbose --import || true
+
+      - name: Export APK
+        run: |
+          mkdir -v -p build/android
+          godot --headless --verbose --export-debug "Android" "$(pwd)/build/android/${EXPORT_NAME}.apk"
+          ls -la build/android
+          test -f build/android/${EXPORT_NAME}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KostSimulatorLife-apk
+          path: build/android/${{ env.EXPORT_NAME }}.apk
+          if-no-files-found: error
+
+      - name: Rilis APK (unduh dari tab Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Kost Simulator Life build ${{ github.run_number }}
+          prerelease: true
+          files: build/android/${{ env.EXPORT_NAME }}.apk

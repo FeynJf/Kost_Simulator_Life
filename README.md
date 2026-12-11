@@ -1,11 +1,22 @@
-# Kost Simulator Life
-Unity 3D (URP), kamera ala SimCity, karakter anime/kartun.
+# Kost Simulator Life (Godot 4.3, offline)
 
-## Cara mulai
-1. Unity Hub -> New project -> **3D (URP)** (Unity 6 disarankan). Tutup Unity.
-2. Salin isi folder ini (`Assets/`, `.github/`, `.gitignore`, `updates/`) ke project tersebut.
-3. Buka project, buat scene `MainMenu` dan `Game`, masukkan keduanya ke Build Settings.
-4. Push ke GitHub. Tambah Secrets: `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD` (lihat docs game.ci).
-5. Update berikutnya: upload ZIP ke folder `updates/` -> otomatis diekstrak menimpa repo -> build jalan.
+Game simulasi kost 3D bergaya anime/kartun. Tanpa lisensi, tanpa akun, tanpa internet.
 
-Data pemain ada di `persistentDataPath`, jadi tidak hilang saat update; login tersimpan lewat sesi.
+## Isi game
+- Login lokal (username+password), sesi tersimpan: tidak perlu login ulang, data aman saat update
+- Buat kost sendiri: beri nama -> rumah kecil otomatis -> upgrade (Rp1.000.000 untuk level 2, dst) -> perluas tanah / perluas rumah
+- Kamera ala SimCity (geser, zoom, putar), karakter anime berekspresi (senang, marah, sedih, kaget)
+- HP: App Store, Shop (dekorasi dalam/luar), Internet (XL One, Indihome, NetKing, SuperNetwork, Starlite; teknisi datang), Toktok, Kost Apply (harga harian/mingguan/bulanan, data kost, pesan penghuni)
+- Penghuni datang otomatis, bayar sewa, menilai kost dan mengirim saran lewat chat
+- Mampir ke kost teman dan Co-op: menyusul (butuh server online)
+
+## Membuat APK lewat GitHub
+1. Upload **seluruh isi ZIP** ke root repo (file `project.godot`, folder `scripts`, `.github`, dll harus ada di root).
+2. Buka tab **Actions** -> **Build APK (Godot)** -> **Run workflow** (atau cukup push ke `main`).
+3. APK ada di tab **Releases** (prerelease) dan di Artifacts. Unduh, lalu pasang di HP (izinkan "instal dari sumber tidak dikenal").
+
+## Update lewat ZIP
+Upload ZIP berisi file yang berubah ke folder `updates/` -> otomatis diekstrak menimpa repo -> build APK jalan.
+
+## Mencoba di komputer
+Buka folder ini dengan Godot 4.3 dan tekan Play.
