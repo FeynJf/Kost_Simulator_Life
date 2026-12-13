@@ -12,10 +12,29 @@ const RED := Color("ff5f6e")
 const GREY := Color("c8bed7")
 const BG := Color("fff0f7")
 
+## WCAG: kontras teks >= 4.5:1 (pedoman UX). Memilih teks gelap/putih otomatis sesuai warna latar.
+static func _lin(v: float) -> float:
+	return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+
+static func lum(c: Color) -> float:
+	return 0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b)
+
+static func contrast(a: Color, b: Color) -> float:
+	var l1 := maxf(lum(a), lum(b)) + 0.05
+	var l2 := minf(lum(a), lum(b)) + 0.05
+	return l1 / l2
+
+static func text_on(bg: Color) -> Color:
+	return INK if contrast(bg, INK) >= contrast(bg, Color.WHITE) else Color.WHITE
+
+## Gaya claymorphism: lembut, bulat, tepi tebal sedikit lebih gelap, bayangan ganda.
 static func box(color: Color, radius := 22, shadow := false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(radius)
+	if color.a > 0.99:
+		sb.set_border_width_all(3)
+		sb.border_color = color.darkened(0.1) if color.get_luminance() < 0.93 else Color("f3d9e6")
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 10
@@ -83,7 +102,7 @@ static func button(parent: Node, text: String, color: Color, cb: Callable, size 
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", size)
-	var fc := INK if dark else Color.WHITE
+	var fc := text_on(color)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, fc)
 	b.add_theme_stylebox_override("normal", box(color, 22, true))
@@ -92,6 +111,11 @@ static func button(parent: Node, text: String, color: Color, cb: Callable, size 
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.custom_minimum_size = min_size
 	b.pressed.connect(cb)
+	b.resized.connect(func() -> void: b.pivot_offset = b.size / 2.0)
+	b.button_down.connect(func() -> void:
+		b.create_tween().tween_property(b, "scale", Vector2(0.94, 0.94), 0.06))
+	b.button_up.connect(func() -> void:
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 	parent.add_child(b)
 	return b
 

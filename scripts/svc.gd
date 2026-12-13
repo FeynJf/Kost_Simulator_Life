@@ -39,6 +39,7 @@ static func try_upgrade() -> String:
 	k.pending = true
 	k.rooms.append(new_room(k.rooms.size() + 1))
 	G.save()
+	G.celebrate.emit()
 	return ""
 
 static func choose_expand(land: bool) -> void:
@@ -53,6 +54,7 @@ static func choose_expand(land: bool) -> void:
 			k.rooms.append(new_room(k.rooms.size() + 1))
 	k.pending = false
 	G.save()
+	G.celebrate.emit()
 
 static func buy(id: String) -> String:
 	var it := Catalog.find(id)

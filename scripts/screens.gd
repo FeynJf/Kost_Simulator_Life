@@ -5,6 +5,7 @@ const UIK = preload("res://scripts/uik.gd")
 const Svc = preload("res://scripts/svc.gd")
 const Sim = preload("res://scripts/sim.gd")
 const Phone = preload("res://scripts/phone.gd")
+const Icon = preload("res://scripts/icon_draw.gd")
 
 var world: Node3D
 var cam: Node3D
@@ -19,10 +20,13 @@ var phone
 var info_l: Label
 var money_l: Label
 var up_l: Button
+var ph_btn: Button
 var roof_b: Button
 var badge: PanelContainer
 var badge_l: Label
 var _tick := 0.0
+var _money_disp := 0.0
+var _money_target := 0
 
 func setup() -> void:
 	layer = 10
@@ -38,6 +42,8 @@ func setup() -> void:
 	UIK.place(toast_box, 0.5, 0.0, 0, 130, 1000, 10)
 	tl.add_child(toast_box)
 	phone = Phone.new(self, phone_root)
+	get_viewport().size_changed.connect(_apply_safe_area)
+	_apply_safe_area()
 	G.toast.connect(toast)
 	G.changed.connect(update_hud)
 	placement.active_changed.connect(_on_place_active)
@@ -47,12 +53,38 @@ func setup() -> void:
 	else:
 		show_auth()
 
+## Area aman (notch / bar sistem) — hanya relevan di HP. UI penting digeser masuk.
+func _apply_safe_area() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var win := Rect2(Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size()))
+	if win.size.x <= 0.0 or win.size.y <= 0.0:
+		return
+	var inner := safe.intersection(win)
+	var to_ui := get_viewport().get_visible_rect().size / win.size
+	for c in [menu_root, hud_root, phone_root, place_root]:
+		c.offset_left = (inner.position.x - win.position.x) * to_ui.x
+		c.offset_top = (inner.position.y - win.position.y) * to_ui.y
+		c.offset_right = -(win.end.x - inner.end.x) * to_ui.x
+		c.offset_bottom = -(win.end.y - inner.end.y) * to_ui.y
+
 func _process(d: float) -> void:
+	if money_l and is_instance_valid(money_l) and G.running and not G.profile.is_empty():
+		_money_target = int(G.profile.money)
+		var diff := float(_money_target) - _money_disp
+		if absf(diff) > 0.5:
+			_money_disp += diff * minf(1.0, d * 8.0) if absf(diff) > 50.0 else diff
+			money_l.text = G.rp(int(_money_disp))
 	_tick += d
 	if _tick < 0.5:
 		return
 	_tick = 0.0
 	update_hud()
+	if ph_btn and is_instance_valid(ph_btn):
+		ph_btn.visible = not phone.is_open
+	if badge and is_instance_valid(badge) and phone.is_open:
+		badge.visible = false
 	if phone.is_open:
 		phone.tick()
 
@@ -62,6 +94,12 @@ func toast(msg: String) -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := UIK.label(p, msg, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	l.custom_minimum_size = Vector2(900, 0)
+	p.pivot_offset = Vector2(450, 30)
+	p.scale = Vector2(0.85, 0.85)
+	p.modulate.a = 0.0
+	var tw := p.create_tween().set_parallel(true)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate:a", 1.0, 0.15)
 	get_tree().create_timer(3.5).timeout.connect(func() -> void:
 		if is_instance_valid(p):
 			p.queue_free())
@@ -204,14 +242,16 @@ func build_hud() -> void:
 	UIK.place(info, 0, 0, 24, 24, 640, 140)
 	info_l = UIK.label(info, "", 28)
 	var money := UIK.panel(hud_root, Color(1, 1, 1, 0.93), 26)
-	UIK.place(money, 1, 0, -24, 24, 480, 110)
+	UIK.place(money, 0, 0, 24, 176, 640, 90)
 	money_l = UIK.label(money, "", 36, UIK.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var menu := UIK.button(hud_root, "Menu", UIK.LILAC, show_game_menu, 32, false, Vector2(200, 80))
 	UIK.place(menu, 0.5, 0, 0, 24, 200, 80)
 	up_l = UIK.button(hud_root, "", UIK.SUN, on_upgrade, 30, true, Vector2(480, 120))
 	UIK.place(up_l, 0, 1, 24, -24, 480, 120)
-	var ph := UIK.button(hud_root, "HP", UIK.PINK, func() -> void: phone.toggle(), 44, false, Vector2(150, 150))
+	var ph := UIK.button(hud_root, "", UIK.PINK, func() -> void: phone.toggle(), 44, false, Vector2(150, 150))
 	UIK.place(ph, 1, 1, -24, -24, 150, 150)
+	Icon.make(ph, "phone", Color.WHITE)
+	ph_btn = ph
 	badge = UIK.panel(hud_root, UIK.RED, 28, false)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UIK.place(badge, 1, 1, -24, -150, 56, 56)
@@ -221,6 +261,8 @@ func build_hud() -> void:
 		roof_b.text = "Atap: ON" if world.roof_on else "Atap: OFF", 30, false, Vector2(260, 90))
 	roof_b.text = "Atap: ON" if world.roof_on else "Atap: OFF"
 	UIK.place(roof_b, 0.5, 1, 0, -24, 260, 90)
+	_money_disp = float(G.profile.money)
+	money_l.text = G.rp(int(_money_disp))
 	update_hud()
 
 func update_hud() -> void:
@@ -229,7 +271,6 @@ func update_hud() -> void:
 	var k: Dictionary = G.profile.kost
 	var p: Dictionary = G.profile
 	info_l.text = "%s  (Level %d)\nRating %.1f/5  |  Suka %d\nHari %d  %02d:00" % [k.name, k.level, float(k.rating), k.likes, p.day, G.hour()]
-	money_l.text = G.rp(int(p.money))
 	var c := Svc.next_cost()
 	up_l.text = "Pilih perluasan!" if k.pending else ("Level Maksimal" if c < 0 else "Upgrade  %s" % G.rp(c))
 	var unread := maxi(0, p.inbox.size() - int(p.read))

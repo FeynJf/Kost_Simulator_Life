@@ -69,8 +69,8 @@ func _rebuild() -> void:
 
 	# tanah & sekitar
 	Build.prim(root, "box", Vector3(0, -0.55, 0), Vector3(240, 0.5, 240), Color("d2dff0"))
-	Build.prim(root, "box", Vector3(0, -0.25, (16.0 - G_) / 2.0), Vector3(G_, 0.5, G_), Color("96de8c"))
-	Build.prim(root, "box", Vector3(0, 0.01, -(G_ - 8.0) / 2.0 - 0.5), Vector3(2.2, 0.03, G_ - 7.0), Color("ffecd0"))
+	Build.prim(root, "box", Vector3(0, -0.25, (16.0 - G_) / 2.0), Vector3(G_, 0.5, G_), Color("8fd88a"))
+	Build.prim(root, "box", Vector3(0, 0.01, -(G_ - 8.0) / 2.0 - 0.5), Vector3(2.2, 0.03, G_ - 7.0), Color("f6dfc4"))
 	var zf := -(G_ - 8.0)
 	var zb := 8.0
 	var fc := Color.WHITE
@@ -138,6 +138,8 @@ func _rebuild() -> void:
 		o.position = Vector3(it.x, it.y, it.z)
 		o.rotation_degrees.y = float(it.rot)
 
+	_environment(G_, W, k)
+
 	# teknisi wifi
 	if k.installing.on:
 		var tech = Build.character(root, 7, true)
@@ -145,3 +147,98 @@ func _rebuild() -> void:
 		tech.home = Vector3(sx - 4.0, 0, -2.5)
 		Build.set_mood(tech, 0)
 		Build.label3d(tech, "Memasang WiFi...", Vector3(0, 2.4, 0), 0.0035, Color("5aa0e6"))
+
+func _environment(G_: float, W: float, k: Dictionary) -> void:
+	var zf := -(G_ - 8.0)
+	# pondasi & tangga rumah
+	Build.prim(root, "box", Vector3(0, -0.02, 2), Vector3(W + 0.5, 0.2, DEPTH + 0.5), Color("c9bcb0"))
+	Build.prim(root, "box", Vector3(0, 0.02, -0.45), Vector3(2.0, 0.12, 0.7), Color("d8ccc0"))
+	# semak & bunga di sekitar rumah
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in int(W / 1.5):
+		var x := -W / 2.0 + 0.8 + i * 1.5
+		if absf(x) < 1.3:
+			continue
+		Build.prim(root, "sphere", Vector3(x, 0.3, -0.75), Vector3(0.9, 0.6, 0.7), Color("6fcf7c"), Vector3.ZERO, true)
+		Build.prim(root, "sphere", Vector3(x + 0.2, 0.55, -0.8), Vector3.ONE * 0.16, [Color("ff78af"), Color("ffd05f"), Color("ffffff")][i % 3])
+	# bercak rumput & bunga kecil
+	var half := G_ / 2.0
+	for i in 26:
+		var px := rng.randf_range(-half + 1.0, half - 1.0)
+		var pz := rng.randf_range(zf + 1.0, 7.0)
+		if absf(px) < 1.6 and pz < 0.5:
+			continue
+		if absf(px) < W / 2.0 + 0.5 and pz > -0.5 and pz < DEPTH + 0.5:
+			continue
+		if i % 3 == 0:
+			Build.prim(root, "cyl", Vector3(px, 0.012, pz), Vector3(1.4, 0.02, 1.4), Color("a2e69c"))
+		else:
+			Build.prim(root, "sphere", Vector3(px, 0.1, pz), Vector3.ONE * 0.14, [Color("ff9fc8"), Color("fff08a"), Color("ffffff"), Color("c9b0ff")][i % 4])
+	# jalan raya depan + marka
+	var road_z := zf - 6.0
+	Build.prim(root, "box", Vector3(0, -0.28, road_z), Vector3(240, 0.1, 6.0), Color("7c819e"))
+	for i in range(-12, 13):
+		Build.prim(root, "box", Vector3(i * 4.0, -0.22, road_z), Vector3(1.6, 0.02, 0.2), Color("fff7df"))
+	# pohon sakura di luar pagar
+	var spots := [Vector3(-half - 4, 0, 6), Vector3(-half - 5, 0, -3), Vector3(half + 4, 0, 4), Vector3(half + 5, 0, -5), Vector3(-half - 3, 0, zf + 2), Vector3(half + 3, 0, zf + 2), Vector3(-6, 0, 11), Vector3(7, 0, 11.5), Vector3(0, 0, 12)]
+	for sp in spots:
+		var t := Build.item("tree_sakura", root)
+		t.position = sp
+		t.scale = Vector3.ONE * 1.3
+	# awan
+	for i in 9:
+		var cx := rng.randf_range(-45.0, 45.0)
+		var cz := rng.randf_range(-30.0, 40.0)
+		var cl := Node3D.new()
+		cl.position = Vector3(cx, 22.0 + rng.randf_range(0, 6.0), cz)
+		root.add_child(cl)
+		for j in 3:
+			var c := Build.prim(cl, "sphere", Vector3(j * 2.6 - 2.6, rng.randf_range(0, 0.6), 0), Vector3(4.2 + j % 2, 1.8, 2.8), Color("ffffff"))
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Teks pendapatan yang naik dan memudar di atas rumah (umpan balik "juice").
+func pop_text(text: String, color := Color("2fbf8f")) -> void:
+	if root == null or shown.is_empty():
+		return
+	var floors := clampi(ceili(shown.rooms.size() / float(1 + int(shown.house))), 1, 8)
+	var l := Build.label3d(root, text, Vector3(randf_range(-1.5, 1.5), floors * FLOOR_H + 1.8, 2.0), 0.008, color)
+	l.no_depth_test = true
+	l.scale = Vector3.ONE * 0.4
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", l.position.y + 2.2, 1.6)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(1.1)
+	tw.chain().tween_callback(l.queue_free)
+
+## Konfeti warna-warni saat upgrade / perluasan.
+func burst(pos := Vector3(0, 3, 1)) -> void:
+	if root == null:
+		return
+	var p := CPUParticles3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.12
+	m.height = 0.24
+	m.radial_segments = 8
+	m.rings = 4
+	p.mesh = m
+	p.material_override = null
+	p.amount = 48
+	p.lifetime = 1.6
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 5.0
+	p.initial_velocity_max = 9.0
+	p.gravity = Vector3(0, -9.0, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color("ff78af"), Color("ffd05f"), Color("78dcbe"), Color("7dc3ff"), Color("b996ff")])
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+	p.color_initial_ramp = g
+	p.position = pos
+	root.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(2.5).timeout.connect(p.queue_free)

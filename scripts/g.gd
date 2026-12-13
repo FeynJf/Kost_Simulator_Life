@@ -4,6 +4,8 @@ extends Node
 signal changed
 signal new_day
 signal toast(msg: String)
+signal earned(amount: int)
+signal celebrate
 
 const DAY_LEN := 45.0
 var profile: Dictionary = {}
@@ -125,6 +127,7 @@ func spend(amount: int) -> bool:
 
 func earn(amount: int) -> void:
 	profile.money = int(profile.money) + amount
+	earned.emit(amount)
 	save()
 
 func hour() -> int:

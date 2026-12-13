@@ -5,6 +5,8 @@ const UIK = preload("res://scripts/uik.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Svc = preload("res://scripts/svc.gd")
 const Sim = preload("res://scripts/sim.gd")
+const Icon = preload("res://scripts/icon_draw.gd")
+const Deco = preload("res://scripts/phone_deco.gd")
 const MOOD_NAME := ["Senang", "Netral", "Sedih", "Marah", "Kaget"]
 const AVATAR := [Color("ff78af"), Color("7dc3ff"), Color("78dcbe"), Color("ffd05f"), Color("b996ff"), Color("ff5f6e")]
 
@@ -40,27 +42,51 @@ func close() -> void:
 
 func _build() -> void:
 	UIK.clear(root)
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.4)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed:
-			close())
-	root.add_child(dim)
-	var frame := UIK.panel(root, UIK.INK, 56, true)
-	UIK.place(frame, 0.5, 0.5, 0, 0, 560, 990)
-	var inner := UIK.panel(frame, UIK.BG, 44, false)
-	inner.add_theme_stylebox_override("panel", UIK.box(UIK.BG, 44))
-	var v := UIK.vbox(inner, 6)
-	var st := UIK.hbox(v, 6)
-	time_l = UIK.label(st, "", 24, UIK.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(holder)
+	UIK.place(holder, 1.0, 1.0, -28, -22, 640, 960)
+	var deco := Control.new()
+	deco.set_script(Deco)
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(deco)
+	var frame := UIK.panel(holder, Color("ff8fc0"), 78, true)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m1 := MarginContainer.new()
+	for k in ["left", "right", "top", "bottom"]:
+		m1.add_theme_constant_override("margin_" + k, 14)
+	frame.add_child(m1)
+	var bezel := UIK.panel(m1, Color("fffafc"), 64, false)
+	var m2 := MarginContainer.new()
+	for k in ["left", "right", "top", "bottom"]:
+		m2.add_theme_constant_override("margin_" + k, 10)
+	bezel.add_child(m2)
+	var inner := UIK.panel(m2, Color("fff0f7"), 54, false)
+	inner.add_theme_stylebox_override("panel", UIK.box(Color("fff0f7"), 54))
+	var notch := UIK.panel(holder, Color("3e2c58"), 8, false)
+	UIK.place(notch, 0.5, 0.0, 0, 30, 120, 16)
+	notch.custom_minimum_size = Vector2(120, 16)
+	var v := UIK.vbox(inner, 8)
+	var st := UIK.hbox(v, 8)
+	time_l = UIK.label(st, "", 26, UIK.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
 	UIK.flex(time_l)
-	wifi_l = UIK.label(st, "", 22, UIK.PINK, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	wifi_l = UIK.label(st, "", 24, UIK.PINK, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	var bat := Control.new()
+	bat.custom_minimum_size = Vector2(44, 30)
+	st.add_child(bat)
+	Icon.make(bat, "battery", UIK.INK)
 	header = UIK.hbox(v, 8)
-	header.custom_minimum_size = Vector2(0, 76)
+	header.custom_minimum_size = Vector2(0, 84)
 	body = UIK.vbox(v, 8)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	render()
+	holder.pivot_offset = Vector2(640, 960)
+	holder.scale = Vector2(0.55, 0.55)
+	holder.modulate.a = 0.0
+	var tw := holder.create_tween().set_parallel(true)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "modulate:a", 1.0, 0.2)
 
 func tick() -> void:
 	if time_l == null or G.kost() == null:
@@ -86,16 +112,19 @@ func go(a: String, t := "") -> void:
 func _header(title: String) -> void:
 	UIK.clear(header)
 	var home := app == "home"
-	var b := UIK.button(header, "Tutup" if home else "<", UIK.PINK_SOFT, func() -> void:
+	var cb := func() -> void:
 		if home:
 			close()
 		else:
-			go("home"), 26, true, Vector2(110 if home else 70, 60))
+			go("home")
+	var b := UIK.button(header, "Tutup" if home else "<", UIK.PINK_SOFT, cb, 28, true, Vector2(120 if home else 76, 64))
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := UIK.label(header, title, 38, UIK.PINK, HORIZONTAL_ALIGNMENT_CENTER, false)
-	UIK.flex(l)
+	var t := UIK.panel(header, UIK.PINK, 30, false)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UIK.label(t, title, 38, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, false)
 	var sp := Control.new()
-	sp.custom_minimum_size = Vector2(110 if home else 70, 0)
+	sp.custom_minimum_size = Vector2(20, 0)
 	header.add_child(sp)
 
 func render() -> void:
@@ -140,26 +169,47 @@ func _act(row: Node, text: String, color: Color, cb: Callable, w := 150) -> Butt
 
 # ---------- Home ----------
 func _home() -> void:
+	var k: Dictionary = G.profile.kost
+	var wid := UIK.panel(body, Color.WHITE, 34, false)
+	var hb := UIK.hbox(wid, 12)
+	var left := UIK.vbox(hb, 2)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIK.label(left, "%02d:00" % G.hour(), 64, UIK.PINK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	UIK.label(left, "Hari %d" % G.profile.day, 28, UIK.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	UIK.label(left, G.rp(int(G.profile.money)), 30, UIK.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	var cat := Control.new()
+	cat.custom_minimum_size = Vector2(140, 120)
+	hb.add_child(cat)
+	Icon.make(cat, "cat", Color("ffe7f1"))
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("h_separation", 26)
 	grid.add_theme_constant_override("v_separation", 22)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(grid)
 	var apps: Array = G.profile.apps
-	_icon(grid, "store", "App Store", "A", UIK.SKY, true)
+	_icon(grid, "store", "App Store", "store", UIK.SKY)
 	if apps.has("Shop"):
-		_icon(grid, "shop", "Shop", "S", UIK.SUN, true)
+		_icon(grid, "shop", "Shop", "shop", UIK.SUN)
 	if apps.has("Internet"):
-		_icon(grid, "internet", "Internet", "Wi", UIK.MINT, true)
+		_icon(grid, "internet", "Internet", "internet", UIK.MINT)
 	if apps.has("Toktok"):
-		_icon(grid, "toktok", "Toktok", "T", UIK.INK, false)
-	_icon(grid, "apply", "Kost Apply", "K", UIK.PINK, false)
+		_icon(grid, "toktok", "Toktok", "toktok", UIK.INK)
+	_icon(grid, "apply", "Kost Apply", "apply", UIK.PINK)
+	var hint := UIK.label(body, "Pasang aplikasi lewat App Store", 22, Color(0.5, 0.4, 0.65), HORIZONTAL_ALIGNMENT_CENTER)
+	hint.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
-func _icon(grid: Node, id: String, label_text: String, glyph: String, color: Color, dark: bool) -> void:
+func _icon(grid: Node, id: String, label_text: String, glyph: String, color: Color) -> void:
 	var v := UIK.vbox(grid, 6)
-	var b := UIK.button(v, glyph, color, func() -> void: go(id, "in" if id == "shop" else "info"), 56, dark, Vector2(150, 150))
-	var l := UIK.label(v, label_text, 22, UIK.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
+	var cb := func() -> void: go(id, "in" if id == "shop" else "info")
+	var b := UIK.button(v, "", color, cb, 24, true, Vector2(150, 150))
+	var sb := UIK.box(color, 44, true)
+	for st in ["normal", "hover"]:
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_stylebox_override("pressed", UIK.box(color.darkened(0.15), 44, false))
+	Icon.make(b, glyph, Color.WHITE if color != UIK.SUN else Color("fffbe8"), color)
+	var l := UIK.label(v, label_text, 24, UIK.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
 	l.custom_minimum_size = Vector2(150, 0)
 
 # ---------- App Store ----------

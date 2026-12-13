@@ -20,3 +20,7 @@ Upload ZIP berisi file yang berubah ke folder `updates/` -> otomatis diekstrak m
 
 ## Mencoba di komputer
 Buka folder ini dengan Godot 4.3 dan tekan Play.
+
+## Catatan
+- Game berjalan landscape (layar melebar). Font: Fredoka (lisensi SIL OFL).
+- Tes otomatis: `godot --headless --path . res://tests/test.tscn`
